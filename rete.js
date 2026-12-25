@@ -1,9 +1,10 @@
 // Uso senza rete e roadbook protetto da codice
 import { leggi, scrivi } from './dati.js';
 const NOME = 'pandari-dati-1', elenco = async () => (await (await fetch('elenco.json')).json());
-export async function completo() { try { const L = await elenco(), c = await caches.open(NOME), k = new Set((await c.keys()).map(r => new URL(r.url).pathname)), m = L.filter(p => !k.has(new URL(p, location.href).pathname)).length; return { ok: !m, manca: m, tot: L.length }; } catch { return { ok: false, manca: '?', tot: '?' }; } }
+export async function completo() { try { const L = await elenco(), c = await caches.open(NOME), k = new Set((await c.keys()).map(r => new URL(r.url).pathname)), m = L.filter(p => !k.has(new URL(p, location.href).pathname)).length; const g = await navigator.serviceWorker?.getRegistration(), guscio = !!g?.active && (await caches.keys()).some(k => k.startsWith('pandari-app-')); return { ok: !m && guscio, guscio, manca: m, tot: L.length }; } catch { return { ok: false, manca: '?', tot: '?' }; } }
 export async function scaricaTutto(avanti) {
   navigator.storage?.persist?.(); const L = await elenco(), c = await caches.open(NOME), k = new Set((await c.keys()).map(r => new URL(r.url).pathname)), M = L.filter(p => !k.has(new URL(p, location.href).pathname)); let n = L.length - M.length;
+  if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('sw.js'); await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('guscio')), 60000))]); }
   const uno = async () => { while (M.length) { const p = M.pop(); let r = null; for (let t = 0; t < 3 && !r?.ok; t++) r = await fetch(p, { cache: 'no-cache' }).catch(() => null); if (!r?.ok) throw new Error(p); await c.put(p, r); avanti(++n, L.length); } }; await Promise.all(Array.from({ length: 8 }, uno));
 }
 const pulito = t => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
