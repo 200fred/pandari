@@ -1,11 +1,15 @@
 // Uso senza rete e roadbook protetto da codice
 import { leggi, scrivi } from './dati.js';
 const NOME = 'pandari-dati-1', elenco = async () => (await (await fetch('elenco.json')).json());
-export async function completo() { try { const L = await elenco(), c = await caches.open(NOME), k = new Set((await c.keys()).map(r => new URL(r.url).pathname)), m = L.filter(p => !k.has(new URL(p, location.href).pathname)).length; const g = await navigator.serviceWorker?.getRegistration(), guscio = !!g?.active && (await caches.keys()).some(k => k.startsWith('pandari-app-')); return { ok: !m && guscio, guscio, manca: m, tot: L.length }; } catch { return { ok: false, manca: '?', tot: '?' }; } }
-export async function scaricaTutto(avanti) {
-  navigator.storage?.persist?.(); const L = await elenco(), c = await caches.open(NOME), k = new Set((await c.keys()).map(r => new URL(r.url).pathname)), M = L.filter(p => !k.has(new URL(p, location.href).pathname)); let n = L.length - M.length;
-  if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('sw.js'); await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('guscio')), 60000))]); }
-  const uno = async () => { while (M.length) { const p = M.pop(); let r = null; for (let t = 0; t < 3 && !r?.ok; t++) r = await fetch(p, { cache: 'no-cache' }).catch(() => null); if (!r?.ok) throw new Error(p); await c.put(p, r); avanti(++n, L.length); } }; await Promise.all(Array.from({ length: 24 }, uno));
+const TIPI = { webp: 'image/webp', m4a: 'audio/mp4', json: 'application/json', js: 'text/javascript' }, dentro = async c => new Set((await c.keys()).map(r => new URL(r.url).pathname)), via = f => new URL(f, location.href).pathname;
+export async function completo() {
+  try { const P = await elenco(), k = await dentro(await caches.open(NOME)), F = P.flatMap(p => p[1]), manca = F.filter(f => !k.has(via(f[0]))), g = await navigator.serviceWorker?.getRegistration(), guscio = !!g?.active && (await caches.keys()).some(k => k.startsWith('pandari-app-')); return { ok: !manca.length && guscio, guscio, mb: Math.ceil(manca.reduce((a, f) => a + f[1], 0) / 1e6) }; } catch { return { ok: false, mb: '?' }; }
+}
+export async function scaricaTutto(avanti) { // pochi pacchi grandi: se si interrompe, riparte da dove era
+  navigator.storage?.persist?.(); if ('serviceWorker' in navigator) { await navigator.serviceWorker.register('sw.js'); await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('guscio')), 60000))]); }
+  const P = await elenco(), c = await caches.open(NOME), k = await dentro(c), peso = p => p[1].reduce((a, f) => a + f[1], 0), tot = P.reduce((a, p) => a + peso(p), 0), M = P.filter(p => p[1].some(f => !k.has(via(f[0])))); let n = tot - M.reduce((a, p) => a + peso(p), 0); avanti(n, tot);
+  const uno = async () => { while (M.length) { const p = M.shift(); let b = null; for (let t = 0; t < 3 && !b; t++) { try { const r = await fetch(p[0], { cache: 'no-cache' }); if (r.ok) { const x = await r.arrayBuffer(); if (x.byteLength === peso(p)) b = x; } } catch { } } if (!b) throw new Error(p[0]);
+    let o = 0; const W = []; for (const [f, l] of p[1]) { W.push(c.put(f, new Response(b.slice(o, o + l), { headers: { 'Content-Type': TIPI[f.split('.').pop()] || 'application/octet-stream' } }))); o += l; if (W.length > 40) await Promise.all(W.splice(0)); } await Promise.all(W); n += peso(p); avanti(n, tot); } }; await Promise.all([uno(), uno(), uno()]);
 }
 const pulito = t => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 let aperto = null;
